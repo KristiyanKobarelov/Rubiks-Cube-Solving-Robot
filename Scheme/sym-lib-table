@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "Raspberry_Pi_Camera_Module_3")(type "KiCad")(uri "${KIPRJMOD}/../../Libraries/Raspberry_Pi_Camera_Module_3/Raspberry_Pi_Camera_Module_3.kicad_sym")(options "")(descr "Raspberry Pi Camera Module 3 (SC0872), 15-pin CSI interface"))
+)
