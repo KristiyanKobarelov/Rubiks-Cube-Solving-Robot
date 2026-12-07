@@ -1,0 +1,41 @@
+{
+  "captured_date": "2026-12-07",
+  "os": "Raspberry Pi OS / Debian 13.7 (trixie), 64-bit",
+  "model": "Raspberry Pi 4 Model B Rev 1.5",
+  "kernel": "6.18.50+rpt-rpi-v8",
+  "python": "3.13.5",
+  "apt_packages": {
+    "python3": "3.13.5-1",
+    "python3-pyqt5": "5.15.11+dfsg-2",
+    "qtwayland5": "5.15.15-3",
+    "python3-picamera2": "0.3.39-1",
+    "python3-libcamera": "0.7.2+rpt20260817-1",
+    "python3-opencv": "4.10.0+dfsg-5",
+    "python3-numpy": "1:2.2.4+ds-1",
+    "python3-venv": "3.13.5-1",
+    "python3-pip": "25.1.1+dfsg-1+rpt1",
+    "python3-dev": "3.13.5-1",
+    "build-essential": "12.12",
+    "libffi-dev": null,
+    "rpicam-apps": "1.13.0-1",
+    "git": "1:2.47.3-0+deb13u1",
+    "i2c-tools": "4.4-2",
+    "desktop-file-utils": "0.28-1",
+    "xdg-user-dirs": "0.18-2"
+  },
+  "python_distributions": {
+    "PyQt5": "5.15.11",
+    "picamera2": "0.3.39",
+    "opencv": "4.10.0",
+    "numpy": "2.2.4",
+    "kociemba": null,
+    "cffi": null,
+    "pycparser": null,
+    "future": null
+  },
+  "notes": [
+    "Null means not installed in the inspected system environment.",
+    "This is a selected dependency inventory, not a complete OS or pip lockfile.",
+    "No virtual environment was discovered on the Pi."
+  ]
+}

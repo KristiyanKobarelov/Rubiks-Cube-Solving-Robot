@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=SmartCube
+Comment=Rubik's Cube Solver
+Exec=/usr/bin/python3 /home/kkobarelov/main.py
+Path=/home/kkobarelov
+Icon=applications-development
+Terminal=true
+Type=Application
+Categories=Utility;

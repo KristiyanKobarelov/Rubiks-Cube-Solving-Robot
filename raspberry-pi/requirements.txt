@@ -1,0 +1,4 @@
+# Install into a venv created with --system-site-packages.
+# PyQt5, Picamera2, libcamera, OpenCV, and NumPy come from APT; see README.md.
+# Matches the existing Mac solver environment; absent from the inspected Pi.
+kociemba==1.2.1

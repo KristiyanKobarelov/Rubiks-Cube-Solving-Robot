@@ -1,0 +1,26 @@
+# Local Python environments and generated files
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Machine-specific files, secrets, and transient output
+.DS_Store
+.env
+.env.*
+!.env.example
+.ssh/
+*.pem
+*.key
+*.log
+*.tmp
+*.bak
+*~
+captures/
