@@ -1,19 +1,19 @@
 # SmartCube Raspberry Pi setup
 
 SmartCube is a Raspberry Pi Rubik's Cube solving robot project. The current
-software consists of a full-screen PyQt5 welcome screen with an Exit button and
-a separate Kociemba command-line solver. They are not integrated yet. Camera
-hardware and the touchscreen have been tested separately; colour recognition,
-motor control, and Pico firmware are future work.
+software consists of a full-screen PyQt5 application with a Picamera2 live
+camera preview, Start Camera, Stop Camera, and Exit controls, plus a separate
+Kociemba command-line solver. The solver is not integrated into the GUI.
+Colour detection, cube scanning, motor control, and Pico firmware are future work.
 
 This `raspberry-pi/` folder holds the Pi GUI, hardware configuration reference,
 dependency inventory, setup tools, and Pi documentation. The shared solver stays
 in `../Python/cube_solver.py`, and design documents stay in `../Files/`.
-All relative commands below run from this `raspberry-pi/` folder unless noted. The working
-Raspberry Pi was inspected on **7 December 2026** without changing its files or
-installing packages. See [the synchronization report](docs/synchronization-2026-12-07.md)
-for the complete inventory, comparisons, checks, and limitations. These changes
-must be reviewed, committed, and pushed before a new GitHub clone contains them.
+All relative commands below run from this `raspberry-pi/` folder unless noted.
+The working Raspberry Pi was inspected on **7 December 2026** without changing
+its files or installing packages. See [the synchronization report](docs/synchronization-2026-12-07.md)
+for the original inventory, comparisons, checks, and limitations. That report
+describes the welcome-screen version before the live preview was added.
 
 ## Hardware
 
@@ -36,7 +36,7 @@ design documents are in [Files/](../Files/).
 
 ```text
 raspberry-pi/
-  main.py                         # original Pi GUI, preserved verbatim
+  main.py                         # fullscreen GUI and embedded live camera preview
   config/
     config.txt                    # exact working boot configuration reference
     SmartCube.desktop.original    # original shortcut; historical reference only
@@ -48,6 +48,8 @@ raspberry-pi/
     check-environment.py          # import checks; no device capture or GUI
     run-smartcube.sh              # launch GUI from any working directory
     install-desktop-launcher.py    # generate shortcuts for this Pi folder
+  tests/
+    test_camera_lifecycle.py       # camera lifecycle checks using test doubles
   requirements.txt                # pip dependency: Kociemba
   README.md                       # this setup guide
 
@@ -55,9 +57,9 @@ Python/cube_solver.py              # shared solver, outside raspberry-pi/
 Files/                            # shared design documents, outside raspberry-pi/
 ```
 
-No saved camera scripts, automated tests, separate GUI resource files, or Pico
-firmware were found in the searched locations. Empty directories for those
-components have not been added. The existing tracked `.DS_Store` is retained
+No separate camera scripts, GUI resource files, or Pico firmware were found
+during the original synchronization. The preview now lives in `main.py`, with
+camera lifecycle tests in `tests/`. The existing tracked `.DS_Store` is retained
 to preserve all original tracked files; [the root `.gitignore`](../.gitignore) excludes new copies.
 
 ## Reproduce the setup on another Pi
@@ -119,8 +121,10 @@ sudo apt-get install -y \
 ```
 
 `python3-pyqt5` runs the GUI; `qtwayland5` supports the Wayland desktop.
-Picamera2, libcamera, OpenCV, and NumPy preserve the tested camera development
-environment, although the current welcome screen does not import them.
+Picamera2 and libcamera provide camera access; Picamera2's `QPicamera2` widget
+embeds the feed in PyQt5. OpenCV and NumPy remain part of the existing camera
+development environment; no colour processing is added. The preview needs no
+new pip packages beyond the already documented APT camera/Qt stack.
 `python3-dev`, `build-essential`, and `libffi-dev` support building Kociemba/CFFI.
 `desktop-file-utils` and `xdg-user-dirs` support shortcut validation and placement.
 Optional `i2c-tools` was installed on the source Pi, but is unnecessary for normal
@@ -272,9 +276,71 @@ and uses `.venv/bin/python` when present, otherwise `/usr/bin/python3`.
 Set `SMARTCUBE_PYTHON` to an interpreter path if an override is needed.
 Launching from a plain SSH session will not automatically attach to the GUI
 session; use the local desktop or an already configured remote desktop.
-Press Exit to close the original full-screen welcome screen.
+The application stays fullscreen on the 1280 × 800 display. Use the controls
+described below to start and stop its embedded preview.
 
-The standalone solver remains independent:
+### Live camera preview
+
+- **Start Camera** opens the camera, configures a 1280 × 720 preview stream
+  requesting 30 FPS, and displays it inside the existing window. Capture begins
+  only when this button is pressed. Actual FPS depends on hardware and lighting.
+- **Stop Camera** stops capture, closes/detaches the preview widget, and closes
+  the Picamera2 device so it can be reopened by this or another application.
+- **Exit** closes the fullscreen window and uses the same cleanup path. The
+  application's quit signal also performs cleanup if it is quit another way.
+
+The preview fills the available space between the title/status and the
+60-pixel-high button row. `QPicamera2(..., keep_ar=True)` preserves the camera
+stream's aspect ratio when scaling; unused space is black rather than stretching
+or cropping the image. Frame delivery uses Picamera2's Qt event integration,
+without a polling capture loop or a custom worker thread. See the
+[upstream Qt preview widget](https://github.com/raspberrypi/picamera2/blob/main/picamera2/previews/q_picamera2.py).
+
+Start is disabled while a camera is acquired, and Stop is disabled after a
+successful release. Startup failures (missing camera/packages, busy device,
+or configuration errors) appear below the preview and in the terminal while
+the window and Exit remain available. Acquired resources are also cleaned up
+after a failed start. If release itself fails, the handle is retained, Start
+stays disabled, and Stop can retry cleanup.
+
+The entry point remains `main.py`; `scripts/run-smartcube.sh` and shortcuts
+generated by the existing installer require no changes. The historical
+`config/SmartCube.desktop.original` still points to the original standalone
+home-directory file; it does not automatically track edits to this checkout.
+
+### Preview checks
+
+Run the automated lifecycle tests with the standard library only:
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+These tests replace Qt and Picamera2 with test doubles. They check start/stop,
+restarts, fullscreen entry-point wiring, startup failure cleanup, and retrying
+failed release. They do **not** verify Qt rendering, touchscreen behavior,
+real camera access, colour accuracy, aspect-ratio appearance, or measured FPS.
+
+Manual checks on the Pi:
+
+1. Launch from the desktop shortcut or `./scripts/run-smartcube.sh`; confirm
+   the fullscreen title, preview area, and all three buttons fit at 1280 × 800.
+2. Press Start Camera. Confirm a moving, correctly proportioned image, readable
+   status, and responsive controls.
+3. Press Stop Camera, then Start Camera again several times.
+4. With the GUI stopped, run the camera enumeration/preview commands above to
+   confirm another camera client can acquire the device. Close that client
+   before restarting the GUI's camera.
+5. Exit while streaming, relaunch, and start again to check device release.
+6. With any other preview stopped, run a separate camera client and then try
+   Start Camera in the GUI. Confirm a useful error appears and Exit still works.
+
+During development on **8 December 2026**, SSH authentication to the Pi was
+rejected and the Mac environment lacked PyQt5/Picamera2. The 15 hardware-free
+tests passed, but live Qt rendering, camera capture/FPS, fullscreen layout, and
+touchscreen interaction for this change still require the manual checks above.
+
+### Standalone solver
 
 ```sh
 .venv/bin/python ../Python/cube_solver.py
@@ -320,6 +386,7 @@ file on a new Pi; use the installer above.
 | Overlay not found | The target image needs the Raspberry Pi firmware/overlay files, including `/boot/firmware/overlays/vc4-kms-dsi-waveshare-panel.dtbo`. Use the intended Raspberry Pi OS Trixie image and review available updates deliberately. |
 | No camera enumerated | Shut down before checking the camera cable/CSI connector; verify `camera_auto_detect=1`, `rpicam-apps`, and the detected `imx708_wide`. Do not switch to the unsupported legacy camera stack. |
 | Camera busy | Close other previews/capture programs before retrying. |
+| GUI reports a camera startup error | Read the status/terminal error, close other camera clients, and use Stop to retry if a release failed. Check the APT Picamera2/Qt imports and run `rpicam-hello --list-cameras`. |
 | Less than 30 FPS | Use a smaller mode such as 1280×720; full sensor resolution is not a 30 FPS mode. Exposure/lighting and processing can also limit throughput. |
 | Picamera2/libcamera/OpenCV/PyQt import errors | Use APT packages with the system `/usr/bin/python3` and a matching `--system-site-packages` venv. Check `scripts/check-environment.py`; avoid pip shadowing of the camera stack. |
 | Kociemba missing or build fails | Install the documented compiler, Python headers, and `libffi-dev`; use `.venv/bin/python -m pip install -r requirements.txt`. Installation on Pi Python 3.13 still needs verification. |
@@ -328,9 +395,10 @@ file on a new Pi; use the installer above.
 
 ## Verification status and Git workflow
 
-Display/touch interaction, the basic GUI, and roughly 30 FPS camera operation
-were previously tested by the project owner. This synchronization verified
-source/config hashes, device discovery, Python imports, and the checks recorded
+Display/touch interaction, the original basic GUI, and roughly 30 FPS camera
+operation were previously tested separately by the project owner. The new
+embedded preview has the development/test limits listed above. The original
+synchronization verified source/config hashes, device discovery, Python imports, and the checks recorded
 in the [synchronization report](docs/synchronization-2026-12-07.md). It did not
 install dependencies, reboot, open a live GUI, stream the camera, or exercise
 motors/Pico on the original Pi. A complete fresh installation remains untested.

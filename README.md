@@ -1,19 +1,22 @@
 # SmartCube
 
 SmartCube is a Raspberry Pi Rubik's Cube solving robot project. The current
-software has a full-screen PyQt5 welcome screen and a separate Kociemba solver.
-Camera recognition, motor control, and Pico firmware are future work.
+software has a full-screen PyQt5 application with an embedded Picamera2 live
+preview, Start/Stop Camera controls, and an Exit button. The Kociemba solver
+remains separate. Colour detection, cube scanning, motor control, and Pico
+firmware are future work.
 
 All Raspberry Pi-specific files are grouped in **[raspberry-pi/](raspberry-pi/)**:
 
 | Location | Contents |
 | --- | --- |
-| [raspberry-pi/main.py](raspberry-pi/main.py) | Original graphical application copied from the Pi |
+| [raspberry-pi/main.py](raspberry-pi/main.py) | Fullscreen graphical application with live camera preview |
 | [raspberry-pi/config/](raspberry-pi/config/) | Working boot configuration, original shortcut, and observed dependencies |
 | [raspberry-pi/scripts/](raspberry-pi/scripts/) | Dependency setup, environment checks, GUI launcher, and shortcut installer |
 | [raspberry-pi/requirements.txt](raspberry-pi/requirements.txt) | Pi virtual environment's pip requirements |
 | [raspberry-pi/README.md](raspberry-pi/README.md) | Hardware, installation, display/touch/camera setup, and troubleshooting |
 | [raspberry-pi/docs/](raspberry-pi/docs/) | Synchronization inventory, provenance, checks, and exclusions |
+| [raspberry-pi/tests/](raspberry-pi/tests/) | Hardware-free camera lifecycle tests |
 
 The shared [Python/cube_solver.py](Python/cube_solver.py) and hardware design
 documents in [Files/](Files/) remain in their original folders. They were
@@ -38,5 +41,5 @@ The configuration reference keeps the working Waveshare overlay without the
 [synchronization report](raspberry-pi/docs/synchronization-2026-12-07.md) for
 verified behavior, dependency gaps, and remaining hardware tests.
 
-Synchronization and organization changes remain local until explicitly approved
-for commit and push.
+The [Pi guide](raspberry-pi/README.md#live-camera-preview) explains preview
+controls, camera cleanup, automated checks, and manual hardware verification.
