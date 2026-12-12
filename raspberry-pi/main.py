@@ -13,6 +13,13 @@ from PyQt5.QtWidgets import (
 )
 
 
+SWATCHES = {
+    "White": "#ffffff", "Yellow": "#ffdf00", "Red": "#dc2525",
+    "Orange": "#ff8500", "Green": "#009b48", "Blue": "#0055cc",
+    "Unknown": "#888888",
+}
+
+
 class SmartCubeWindow(QWidget):
     def __init__(self):
         super().__init__()
@@ -33,6 +40,16 @@ class SmartCubeWindow(QWidget):
 
         self.status = QLabel("Press Start Camera to show the live preview.")
         self.status.setWordWrap(True)
+        self.swatch = QLabel()
+        self.swatch.setFixedSize(32, 32)
+        self.color_name = QLabel()
+        self.color_name.setStyleSheet("font-size: 22px; font-weight: bold;")
+        self.show_color("Unknown")
+        info = QHBoxLayout()
+        info.addWidget(self.status, stretch=1)
+        info.addWidget(self.swatch)
+        info.addWidget(self.color_name)
+
         self.start_button = QPushButton("Start Camera")
         self.stop_button = QPushButton("Stop Camera")
         self.exit_button = QPushButton("Exit")
@@ -49,9 +66,51 @@ class SmartCubeWindow(QWidget):
         layout = QVBoxLayout()
         layout.addWidget(title)
         layout.addLayout(self.preview_layout, stretch=1)
-        layout.addWidget(self.status)
+        layout.addLayout(info)
         layout.addLayout(buttons)
         self.setLayout(layout)
+
+    def show_color(self, name):
+        if self.color_name.text() != name:
+            self.color_name.setText(name)
+            self.swatch.setStyleSheet(
+                f"background-color: {SWATCHES[name]}; border: 2px solid #555;"
+            )
+
+    def setup_color_detection(self):
+        import cv2
+        import numpy as np
+        from picamera2 import MappedArray
+        from color_detection import ColorSmoother, center_roi, classify_color
+
+        width, height = self.camera.camera_configuration()["main"]["size"]
+        x, y, side = center_roi(width, height)
+        smoother = ColorSmoother()
+
+        # QPicamera2 scales this transparent overlay with the preview. It never
+        # enters the camera buffer, and the two strokes show up on light and dark.
+        overlay = np.zeros((height, width, 4), dtype=np.uint8)
+        corners = (x, y), (x + side - 1, y + side - 1)
+        cv2.rectangle(overlay, *corners, (0, 0, 0, 255), 6)
+        cv2.rectangle(overlay, *corners, (255, 255, 255, 255), 2)
+        self.preview.set_overlay(overlay)
+
+        # QPicamera2 processes requests on the Qt event loop. Map the existing
+        # request only while reading the crop, without copying the full frame.
+        def analyze_frame(request):
+            try:
+                with MappedArray(request, "main", write=False) as frame:
+                    name = classify_color(frame.array[y:y + side, x:x + side])
+            except Exception as error:
+                # Keep the preview usable if frame processing fails.
+                self.camera.post_callback = None
+                self.show_color("Unknown")
+                self.status.setText("Colour detection unavailable. Restart the camera.")
+                print(f"Colour detection failed: {error}", file=sys.stderr)
+                return
+            self.show_color(smoother.update(name))
+
+        self.camera.post_callback = analyze_frame
 
     def start_camera(self):
         if self.camera is not None:
@@ -64,8 +123,10 @@ class SmartCubeWindow(QWidget):
             from picamera2.previews.qt import QPicamera2
 
             self.camera = Picamera2()
+            # Picamera2's RGB888 format stores bytes in OpenCV's BGR order.
             configuration = self.camera.create_preview_configuration(
-                main={"size": (1280, 720)}, controls={"FrameRate": 30}
+                main={"size": (1280, 720), "format": "RGB888"},
+                controls={"FrameRate": 30},
             )
             self.camera.configure(configuration)
             # The native Qt widget handles frame delivery and aspect-ratio scaling.
@@ -77,6 +138,7 @@ class SmartCubeWindow(QWidget):
             self.preview.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
             self.preview_layout.addWidget(self.preview)
             self.preview_layout.setCurrentWidget(self.preview)
+            self.setup_color_detection()
             self.camera.start()
         except Exception as error:
             cleanup_errors = self.stop_camera()
@@ -94,6 +156,7 @@ class SmartCubeWindow(QWidget):
         """Stop capture, detach the Qt preview, and release the camera for reuse."""
         errors = []
         if self.camera is not None:
+            self.camera.post_callback = None
             try:
                 self.camera.stop()
             except Exception as error:
@@ -109,6 +172,7 @@ class SmartCubeWindow(QWidget):
             self.preview.deleteLater()
             self.preview = None
         self.preview_layout.setCurrentWidget(self.placeholder)
+        self.show_color("Unknown")
 
         if self.camera is not None:
             try:
